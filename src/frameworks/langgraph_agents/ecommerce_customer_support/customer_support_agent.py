@@ -10,7 +10,7 @@ import operator
 import builtins
 from typing import Annotated, Sequence, TypedDict, Optional
 
-from langchain_openai.chat_models import ChatOpenAI
+from langchain_anthropic import ChatAnthropic
 from langchain.schema import AIMessage, BaseMessage, HumanMessage, SystemMessage
 from langchain_core.messages.tool import ToolMessage
 from langchain.callbacks.streaming_stdout import StreamingStdOutCallbackHandler
@@ -57,8 +57,46 @@ def update_address_for_order(order_id: str, shipping_address: dict) -> str:
 TOOLS = [send_customer_message, issue_refund, cancel_order, update_address_for_order]
 
 Traceloop.init(disable_batch=True, app_name="customer_support_agent")
-llm = ChatOpenAI(model="gpt-4o", temperature=0.0, callbacks=[StreamingStdOutCallbackHandler()],  
-    verbose=True).bind_tools(TOOLS)
+class ToolCapableChatAnthropic(ChatAnthropic):
+    """ChatAnthropic that sends tool calls to the standard Messages endpoint.
+
+    langchain-anthropic 0.1.x (the newest that works with langchain 0.1) routes
+    tool calls to `client.beta.tools`, which current Anthropic SDKs no longer have.
+    Tool use is generally available on `client.messages`, so use that instead.
+    """
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        params = self._format_params(messages=messages, stop=stop, **kwargs)
+        return self._format_output(self._client.messages.create(**params), **kwargs)
+
+
+llm = ToolCapableChatAnthropic(
+    model="claude-opus-5-5",
+    max_tokens=16000,
+    callbacks=[StreamingStdOutCallbackHandler()],
+    verbose=True,
+    model_kwargs={
+        # If Claude declines a request on safety grounds, the API retries it on a
+        # fallback model inside the same call.
+        "extra_headers": {"anthropic-beta": "server-side-fallback-2026-07-01"},
+        "extra_body": {"fallbacks": "default"},
+    },
+).bind_tools(TOOLS)
+
+
+def message_text(message: BaseMessage) -> str:
+    """Return the plain text of a message.
+
+    Claude replies may be a list of content blocks (thinking, text, tool_use)
+    rather than a single string; this keeps only the text blocks.
+    """
+    content = message.content
+    if isinstance(content, str):
+        return content
+    return "".join(
+        block.get("text") or "" for block in content
+        if isinstance(block, dict) and block.get("type") == "text"
+    )
 
 class AgentState(TypedDict):
     order: Optional[dict]  # Make order optional
@@ -84,19 +122,23 @@ def call_model(state: AgentState):
 
     full = [SystemMessage(content=system_prompt)] + history
 
-    first: ToolMessage | BaseMessage = llm.invoke(full)
-    messages = [first]
+    reply: BaseMessage = llm.invoke(full)
+    messages = [reply]
 
-    if getattr(first, "tool_calls", None):
-        for tc in first.tool_calls:
-            print(first)
+    # Run requested tools and call the model again until it stops asking for
+    # tools (Claude may make the business call and the customer message in
+    # separate turns). Capped so a misbehaving model can't loop forever.
+    for _ in range(5):
+        if not getattr(reply, "tool_calls", None):
+            break
+        for tc in reply.tool_calls:
             print(tc['name'])
             fn = next(t for t in TOOLS if t.name == tc['name'])
             out = fn.invoke(tc["args"])
             messages.append(ToolMessage(content=str(out), tool_call_id=tc["id"]))
 
-        second = llm.invoke(full + messages)
-        messages.append(second)
+        reply = llm.invoke(full + messages)
+        messages.append(reply)
 
     return {"messages": messages}
 
@@ -104,6 +146,7 @@ def construct_graph():
     g = StateGraph(AgentState)
     g.add_node("assistant", call_model)
     g.set_entry_point("assistant")
+    g.add_edge("assistant", END)
     return g.compile()
 
 graph = construct_graph()
@@ -113,4 +156,4 @@ if __name__ == "__main__":
     convo = [HumanMessage(content="My mug arrived broken. Refund?")]
     result = graph.invoke({"order": example, "messages": convo})
     for m in result["messages"]:
-        print(f"{m.type}: {m.content}")
+        print(f"{m.type}: {message_text(m)}")

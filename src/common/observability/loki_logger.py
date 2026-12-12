@@ -11,7 +11,12 @@ def log_to_loki(label: str, message: str):
             "values": [[str(int(time.time() * 1e9)), message]]
         }]
     }
-    response = requests.post(url, data=json.dumps(log_entry), headers=headers)
+    try:
+        response = requests.post(url, data=json.dumps(log_entry), headers=headers)
+    except requests.exceptions.ConnectionError:
+        # Logging is best-effort: don't crash the caller when Loki isn't running.
+        print(f"[loki] not reachable at {url}; skipped log '{label}'")
+        return
     print("Status:", response.status_code)
     print("Response:", response.text)
 

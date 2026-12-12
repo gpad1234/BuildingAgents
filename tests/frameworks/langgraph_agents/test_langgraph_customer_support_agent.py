@@ -1,6 +1,6 @@
 import pytest
 from langchain.schema import HumanMessage
-from frameworks.langgraph_agents.ecommerce_customer_support.customer_support_agent import graph
+from frameworks.langgraph_agents.ecommerce_customer_support.customer_support_agent import graph, message_text
 
 def extract_tool_names(messages):
     return [getattr(m, "name", None) for m in messages if hasattr(m, "name")]
@@ -14,7 +14,7 @@ def test_refund_flow():
 
     assert len(messages) >= 3, "Should return at least 3 messages"
 
-    assert any("refund" in m.content.lower() for m in messages), "Should confirm refund in user message"
+    assert any("refund" in message_text(m).lower() for m in messages), "Should confirm refund in user message"
 
 def test_cancel_flow():
     order = {"order_id": "B54321", "status": "Processing", "total": 59.99}
@@ -23,7 +23,7 @@ def test_cancel_flow():
     result = graph.invoke({"order": order, "messages": user_msg})
     messages = result["messages"]
 
-    assert any("cancel" in m.content.lower() for m in messages), "Should confirm cancellation"
+    assert any("cancel" in message_text(m).lower() for m in messages), "Should confirm cancellation"
 
 if __name__ == "__main__":
     pytest.main([__file__])

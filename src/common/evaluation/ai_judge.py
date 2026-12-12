@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Dict, List, Mapping, Optional
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
+from langchain_anthropic import ChatAnthropic
 
 # metric_name -> (rubric_prompt, requires_reference)
 DEFAULT_RUBRICS: Mapping[str, tuple[str, bool]] = {
@@ -56,15 +56,15 @@ class AIJudge:
 
     Parameters
     ----------
-    llm : ChatOpenAI | None
-        LangChain chat model; defaults to GPT-4o temperature-0.
+    llm : ChatAnthropic | None
+        LangChain chat model; defaults to Claude Opus 5.5.
     rubrics : Mapping[str, tuple[str,bool]] | None
         Mapping metric → (rubric_prompt, requires_reference).
     """
 
-    def __init__(self, *, llm: Optional[ChatOpenAI] = None,
+    def __init__(self, *, llm: Optional[ChatAnthropic] = None,
                  rubrics: Optional[Mapping[str, tuple[str, bool]]] = None):
-        self.llm = llm or ChatOpenAI(model="gpt-4o", temperature=0.0)
+        self.llm = llm or ChatAnthropic(model="claude-opus-5-5", max_tokens=16000)
         self.rubrics: Dict[str, tuple[str, bool]] = dict(rubrics or DEFAULT_RUBRICS)
 
     def evaluate(self, prediction: str, reference: Optional[str] = None,
@@ -83,13 +83,23 @@ class AIJudge:
             prompt = self._prompt(rubric, prediction, reference)
             if include_prompts:
                 scores["_prompts"][name] = "\n".join(m.content for m in prompt)
-            raw = self.llm.invoke(prompt).content.strip()
+            raw = self._text(self.llm.invoke(prompt).content).strip()
             try:
                 val = float(raw)
             except ValueError:
                 val = 0.0
             scores[name] = max(0.0, min(1.0, val))
         return scores
+
+    @staticmethod
+    def _text(content) -> str:
+        """Plain text of a reply; Claude may return a list of content blocks."""
+        if isinstance(content, str):
+            return content
+        return "".join(
+            b.get("text") or "" for b in content
+            if isinstance(b, dict) and b.get("type") == "text"
+        )
 
     @staticmethod
     def _prompt(rubric: str, prediction: str, reference: Optional[str]) -> List[SystemMessage | HumanMessage]:
