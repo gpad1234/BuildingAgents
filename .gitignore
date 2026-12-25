@@ -92,3 +92,4 @@ dmypy.json
 *.h5
 *.hdf5
 secrets.txt
+node_modules/

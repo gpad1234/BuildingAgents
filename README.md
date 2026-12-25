@@ -94,6 +94,37 @@ All scenarios, architectural patterns, and observability examples reflect the le
 
 ## Usage
 
+### Agent Studio UI
+
+The local React lab provides a guided learning path, configuration and behavior
+tests for the LangChain calculator example, and live scholarly search via
+Crossref. It runs locally and is not intended for public deployment.
+
+1. Install the Python dependencies from `requirements.txt` and set
+   `OPENAI_API_KEY` in your shell. Agent runs call GPT-4o and may incur costs.
+2. In one terminal, from the repository root, run:
+
+   ```bash
+   python -m lab.server
+   ```
+
+3. In a second terminal, with Node.js 20.19+ (20.x) or 22.12+ installed, run:
+
+   ```bash
+   cd lab
+   npm install
+   npm run dev
+   ```
+
+4. Open the URL printed by Vite (normally http://127.0.0.1:5173).
+
+Learning and paper search do not require an OpenAI key; research queries are
+sent to Crossref. The test view checks whether the final response contains the
+expected text and displays the actual tool calls, rather than grading semantic
+correctness. Agent configuration and test results are kept in page memory
+only and are lost on refresh. The lab currently supports the calculator example
+only; it does not execute arbitrary repository scripts.
+
 ### 1. Running a Scenario Evaluation
 
 Each scenario includes a shared evaluator script:
