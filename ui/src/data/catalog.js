@@ -36,6 +36,17 @@ export const items = [
   // ---- Shared capabilities ----
   {
     category: "shared",
+    name: "Agent Studio",
+    path: "lab/",
+    description:
+      "A second local app for configuring and testing the calculator agent, plus paper search through Crossref.",
+    runCommand: "python -m lab.server",
+    requires: ["ANTHROPIC_API_KEY", "Node.js"],
+    model: "claude-haiku-5-5",
+    notes: "Also run `npm install` and `npm run dev` in lab/, then open http://127.0.0.1:5174.",
+  },
+  {
+    category: "shared",
     name: "Token and cost tracker",
     path: "src/common/claude.py",
     description:
@@ -104,8 +115,8 @@ export const items = [
     path: "src/frameworks/langchain/calculator_tool_use.py",
     description: "The canonical tool-use example: bind_tools, tool_calls, and a second model call with results.",
     runCommand: "python -m src.frameworks.langchain.calculator_tool_use",
-    requires: ["OPENAI_API_KEY"],
-    model: "gpt-4o",
+    requires: ["ANTHROPIC_API_KEY"],
+    model: "claude-haiku-5-5",
   },
   {
     category: "frameworks",

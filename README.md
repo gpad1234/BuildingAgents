@@ -1,6 +1,6 @@
 # Building Applications with AI Agents
 
-[Overview](#overview) • [Book](#book) • [What works today](#what-works-today) • [Installation](#installation) • [Usage](#usage) • [Tokens and cost](#tokens-and-cost) • [Learning UI](#learning-ui) • [Evaluation](#evaluation) • [Observability](#observability) • [Directory structure](#directory-structure) • [Testing](#testing) • [Contributing](#contributing)
+[Overview](#overview) • [Book](#book) • [What works today](#what-works-today) • [Installation](#installation) • [Usage](#usage) • [Tokens and cost](#tokens-and-cost) • [Learning UI](#learning-ui) • [Agent Studio](#agent-studio) • [Evaluation](#evaluation) • [Observability](#observability) • [Directory structure](#directory-structure) • [Testing](#testing) • [Contributing](#contributing)
 
 ---
 
@@ -37,7 +37,8 @@ All scenarios, architectural patterns, and observability examples reflect the le
 |---|---|---|
 | Customer support, financial services, IT help desk, healthcare intake, legal review, SOC analyst, supply chain (single agent and supervisor) | Claude | Working |
 | AI judge (`src/common/evaluation/ai_judge.py`) | Claude | Working |
-| LangChain and LangGraph basics, AutoGen, graph RAG, voice agent | OpenAI | Not yet moved to Claude; some need fixes |
+| LangChain calculator and Agent Studio (`lab/`) | Claude | Working |
+| Other LangChain and LangGraph basics, AutoGen, graph RAG, voice agent | OpenAI | Not yet moved to Claude; some need fixes |
 | Supply chain on Redis, Ray, or Temporal | OpenAI | Not yet moved to Claude; the Temporal version needs a fix |
 | Batch evaluation | Any | Needs extra packages, and doesn't read Claude's tool calls yet |
 | Fine-tuning | Open models | Needs PyTorch and other extra packages; a GPU is recommended |
@@ -163,6 +164,30 @@ Then open the address it prints, normally <http://localhost:5173>.
 
 ---
 
+## Agent Studio
+
+A local React app in `lab/` for configuring and testing the calculator agent, with a learning path and paper search through Crossref. It is not intended for public deployment. It needs Node.js 20.19+ (20.x) or 22.12+.
+
+1. In one terminal, from the repo root with your environment active and `ANTHROPIC_API_KEY` set:
+
+   ```bash
+   python -m lab.server
+   ```
+
+2. In a second terminal:
+
+   ```bash
+   cd lab
+   npm install
+   npm run dev
+   ```
+
+3. Open <http://127.0.0.1:5174>. The learning UI uses port 5173, so both can run together.
+
+Agent runs use Claude Haiku and are included in your cost totals. Learning and paper search need no API key; research queries are sent to Crossref. The test view checks whether the final response contains the expected text and shows the actual tool calls; it does not grade whether the answer is correct. Settings and results are kept in the page only and are lost on refresh.
+
+---
+
 ## Evaluation
 
 The AI judge scores an answer from 0 to 1, with or without a reference answer:
@@ -211,6 +236,7 @@ BuildingAgents/
 │       ├── langchain/          # Tool use and tool selection
 │       ├── autogen_agents/
 │       └── open_ai/            # Voice agent, automated agent design
+├── lab/                        # Agent Studio: React app and local API
 ├── tests/
 └── ui/                         # React learning UI
 ```
@@ -224,7 +250,7 @@ BuildingAgents/
 A small set that needs no API key:
 
 ```bash
-pytest -q tests/evaluation tests/observability
+pytest -q tests/evaluation tests/observability tests/test_agent_lab.py
 ```
 
 Everything except fine-tuning, which needs PyTorch:
