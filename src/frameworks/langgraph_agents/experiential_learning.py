@@ -1,11 +1,12 @@
 from typing import Annotated
 from typing_extensions import TypedDict
-from langchain_openai import ChatOpenAI
 from langgraph.graph import StateGraph, MessagesState, START
 from langchain_core.messages import HumanMessage
 
+from src.common.claude import make_llm, message_text
+
 # Initialize the LLM
-llm = ChatOpenAI(model="gpt-4o")
+llm = make_llm("experiential_learning")
 
 # Function to call the LLM
 def call_model(state: MessagesState):
@@ -33,7 +34,7 @@ class InsightAgent:
         result = graph.invoke({"messages": messages})
 
         # Extract the generated insight
-        generated_insight = result["messages"][-1].content
+        generated_insight = message_text(result["messages"][-1])
         self.insights.append(generated_insight)
         print(f"Generated: {generated_insight}")
         return generated_insight
@@ -93,7 +94,7 @@ class InsightAgent:
                 ]
             }
         )
-        reflection = result["messages"][-1].content
+        reflection = message_text(result["messages"][-1])
         self.reflections.append(reflection)
         print(f"Reflection: {reflection}")
 
@@ -117,5 +118,11 @@ agent.edit_insight(insight2, "Refined insight: Customer satisfaction is improvin
 agent.show_insights()
 
 # Perform reflection using the LLM
-reflexion_prompt = "Reflect on the current insights and provide suggestions for improvement."
+# Include the insights, since the model can't see the agent's lists on its own
+reflexion_prompt = (
+    "Reflect on the current insights and provide suggestions for improvement.\n\n"
+    f"Insights: {agent.insights}\n"
+    f"Promoted insights: {agent.promoted_insights}\n"
+    f"Demoted insights: {agent.demoted_insights}"
+)
 agent.reflect(reflexion_prompt)

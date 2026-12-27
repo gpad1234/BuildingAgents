@@ -1,10 +1,11 @@
 from typing import Annotated
 from typing_extensions import TypedDict
 
-from langchain_openai import ChatOpenAI
 from langgraph.graph import StateGraph, MessagesState, START
 
-llm = ChatOpenAI(model="gpt-4o")
+from src.common.claude import make_llm, message_text
+
+llm = make_llm("semantic_memory")
 
 def call_model(state: MessagesState):
     response = llm.invoke(state["messages"])
@@ -54,6 +55,7 @@ graph = builder.compile()
 
 input_message = {"type": "user", "content": "hi! I'm bob"}
 for chunk in graph.stream({"messages": [input_message]}, {}, stream_mode="values"):
-    chunk["messages"][-1].pretty_print()
+    message = chunk["messages"][-1]
+    print(f"{message.type}: {message_text(message)}")
 
 print(results)

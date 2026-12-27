@@ -38,6 +38,8 @@ All scenarios, architectural patterns, and observability examples reflect the le
 | Customer support, financial services, IT help desk, healthcare intake, legal review, SOC analyst, supply chain (single agent and supervisor) | Claude | Working |
 | AI judge (`src/common/evaluation/ai_judge.py`) | Claude | Working |
 | LangChain calculator and Agent Studio (`lab/`) | Claude | Working |
+| Wikipedia lookup, short-term memory, reflexion, experiential learning | Claude | Working |
+| Semantic memory | Claude, plus a local embedding model | Working, with `pip install -r requirements-semantic-memory.txt` (large download) |
 | Other LangChain and LangGraph basics, AutoGen, graph RAG, voice agent | OpenAI | Not yet moved to Claude; some need fixes |
 | Supply chain on Redis, Ray, or Temporal | OpenAI | Not yet moved to Claude; the Temporal version needs a fix |
 | Batch evaluation | Any | Needs extra packages, and doesn't read Claude's tool calls yet |
@@ -221,6 +223,7 @@ docker compose -f src/common/observability/docker-compose.yaml up
 BuildingAgents/
 ├── guide.md                    # 11-chapter learning guide
 ├── requirements.txt            # Packages for the Claude agents and tests
+├── requirements-semantic-memory.txt  # Extras for the semantic memory example
 ├── environment.yml             # The same packages, for Conda
 ├── src/
 │   ├── common/
