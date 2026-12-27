@@ -1,28 +1,29 @@
-from langchain_openai import ChatOpenAI
 from langchain_community.tools import WikipediaQueryRun
 from langchain_community.utilities import WikipediaAPIWrapper
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import HumanMessage, SystemMessage
+
+from src.common.claude import make_llm, message_text, run_tool_loop
 
 api_wrapper = WikipediaAPIWrapper(top_k_results=1, doc_content_chars_max=300)
 tool = WikipediaQueryRun(api_wrapper=api_wrapper)
 
-# Initialize the LLM with GPT-4o and bind the tools
-llm = ChatOpenAI(model_name="gpt-4o", temperature=0)
-llm_with_tools = llm.bind_tools([tool])
+# Initialize Claude and bind the tool
+llm_with_tools = make_llm("wikipedia").bind_tools([tool])
 
-messages = [HumanMessage("What was the most impressive thing about Buzz Aldrin?")]
+# Without the instruction, Claude may answer from memory and skip the lookup
+messages = [
+    SystemMessage("Look facts up on Wikipedia before answering, and base your answer on what you find."),
+    HumanMessage("What was the most impressive thing about Buzz Aldrin?"),
+]
 
-ai_msg = llm_with_tools.invoke(messages)
-messages.append(ai_msg)
+# Run the lookups Claude asks for until it has an answer
+new_messages = run_tool_loop(llm_with_tools, messages, [tool])
 
-for tool_call in ai_msg.tool_calls:
-    tool_msg = tool.invoke(tool_call)
-    
-    print(tool_msg.name)
-    print(tool_call['args'])
-    print(tool_msg.content)
-    messages.append(tool_msg)
-    print()
+for message in new_messages:
+    for tool_call in getattr(message, "tool_calls", []):
+        print(tool_call["name"], tool_call["args"])
+    if message.type == "tool":
+        print(message.content)
+        print()
 
-final_response = llm_with_tools.invoke(messages)
-print(final_response.content)
+print(message_text(new_messages[-1]))

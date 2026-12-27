@@ -1,10 +1,11 @@
 from typing import Annotated
 from typing_extensions import TypedDict
-from langchain_openai import ChatOpenAI
 from langgraph.graph import StateGraph, MessagesState, START
 from langchain_core.messages import HumanMessage
 
-llm = ChatOpenAI(model="gpt-4o")
+from src.common.claude import make_llm, message_text
+
+llm = make_llm("reflexion")
 
 reflections = []
 
@@ -87,5 +88,6 @@ result = graph.invoke(
         ]
     }
 )
-reflections.append(result)
-print(result)
+reflection = message_text(result["messages"][-1])
+reflections.append(reflection)
+print(reflection)

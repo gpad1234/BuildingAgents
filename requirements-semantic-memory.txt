@@ -1,0 +1,11 @@
+# Extra packages for src/frameworks/langgraph_agents/semantic_memory_langgraph.py.
+# Large download (includes PyTorch). Install after requirements.txt.
+# vectordb2 doesn't declare spacy or its language model, so both are listed here.
+vectordb2==0.1.2
+faiss-cpu==1.10.0
+numpy==1.26.4
+scikit-learn==1.10.0
+sentence-transformers==3.4.1
+spacy==3.8.21
+transformers==4.49.0
+en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
