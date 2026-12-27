@@ -4,6 +4,7 @@
 //
 // `book` lists the matching chapters of "Building Applications with AI Agents".
 // Its numbering differs from the numbering here. Titles come from public listings.
+// Agent Studio (lab/) shows this list too.
 
 export const curriculum = [
   {
