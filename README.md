@@ -43,6 +43,7 @@ All scenarios, architectural patterns, and observability examples reflect the le
 | Semantic memory | Claude, plus a local embedding model | Working, with `pip install -r requirements-semantic-memory.txt` (large download) |
 | Other LangChain and LangGraph basics, AutoGen, graph RAG, voice agent | OpenAI | Not yet moved to Claude; some need fixes |
 | Supply chain on Redis, Ray, or Temporal | OpenAI | Not yet moved to Claude; the Temporal version needs a fix |
+| Support agent evaluation (`src/common/evaluation/evaluate_support_agent.py`) | Claude | Working |
 | Batch evaluation | Any | Needs extra packages, and doesn't read Claude's tool calls yet |
 | Fine-tuning | Open models | Needs PyTorch and other extra packages; a GPU is recommended |
 
@@ -200,6 +201,14 @@ python -m src.common.evaluation.ai_judge \
   --prediction "Paris is in Germany." \
   --reference "Paris is in France."
 ```
+
+To score the refund-approval support agent on 12 customer messages, three times each:
+
+```bash
+python -m src.common.evaluation.evaluate_support_agent --repeat 3
+```
+
+It checks that the agent asked for the right actions and replied to the customer, and lists what went wrong. The cases are in `src/common/evaluation/scenarios/support_agent_cases.jsonl`. A full run costs about $0.02 with Claude Haiku.
 
 Test cases for each business area are in `src/common/evaluation/scenarios/`. Two known problems: the healthcare file contains e-commerce cases, and the batch evaluator (`batch_evaluation.py`) doesn't work with the Claude agents yet.
 
