@@ -4,6 +4,7 @@
 langchain==0.3.30
 langchain-community==0.3.31
 langgraph==0.4.7
+langgraph-checkpoint-sqlite==3.0.3
 
 # Claude (Anthropic)
 langchain-anthropic==0.3.22
