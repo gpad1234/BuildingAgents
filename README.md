@@ -36,6 +36,7 @@ All scenarios, architectural patterns, and observability examples reflect the le
 | Part | Model | Status |
 |---|---|---|
 | Customer support, financial services, IT help desk, healthcare intake, legal review, SOC analyst, supply chain (single agent and supervisor) | Claude | Working |
+| Customer support with refund approval (pauses for a person) | Claude | Working |
 | AI judge (`src/common/evaluation/ai_judge.py`) | Claude | Working |
 | LangChain calculator and Agent Studio (`lab/`) | Claude | Working |
 | LangGraph tool loop, Wikipedia lookup, short-term memory, reflexion, experiential learning | Claude | Working |
