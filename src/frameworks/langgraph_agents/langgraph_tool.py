@@ -1,4 +1,5 @@
 import operator
+import sys
 from typing import Annotated, Sequence, TypedDict
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
@@ -28,7 +29,13 @@ def exponentiate(x: float, y: float) -> float:
     return x**y
 
 
-tools = [add, subtract, exponentiate]
+@tool
+def divide(x: float, y: float) -> float:
+    """Divide 'x' by 'y'."""
+    return x / y
+
+
+tools = [add, subtract, exponentiate, divide]
 tools_by_name = {t.name: t for t in tools}
 
 # 2. Model: Claude, told which tools it may ask for.
@@ -50,7 +57,15 @@ def call_model(state, config):
 
 
 def _invoke_tool(tool_call):
-    result = tools_by_name[tool_call["name"]].invoke(tool_call["args"])
+    try:
+        result = tools_by_name[tool_call["name"]].invoke(tool_call["args"])
+    except Exception as error:
+        # Tell Claude what went wrong instead of crashing, so it can explain or retry.
+        return ToolMessage(
+            f"{type(error).__name__}: {error}",
+            tool_call_id=tool_call["id"],
+            status="error",
+        )
     return ToolMessage(str(result), tool_call_id=tool_call["id"])
 
 
@@ -78,15 +93,11 @@ workflow.add_conditional_edges(
 workflow.add_edge("action", "agent")
 graph = workflow.compile()
 
-result = graph.invoke(
-    {
-        "messages": [
-            HumanMessage(
-                "what's 3 plus 5 raised to the 2.743. also what's 17.24 - 918.1241"
-            )
-        ]
-    }
+# Ask your own question by adding it after the command, in quotes.
+question = " ".join(sys.argv[1:]) or (
+    "what's 3 plus 5 raised to the 2.743. also what's 17.24 - 918.1241"
 )
+result = graph.invoke({"messages": [HumanMessage(question)]})
 
 print("Conversation Messages:")
 for idx, message in enumerate(result["messages"], start=1):
