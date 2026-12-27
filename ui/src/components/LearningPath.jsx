@@ -22,6 +22,11 @@ export default function LearningPath({ progress, onToggle }) {
           Complete the chapters in order. Check off each one as you finish it — your progress
           is saved locally in this browser.
         </p>
+        <p className="page-subtitle">
+          Chapter numbers here differ from the book&rsquo;s. &ldquo;In the book&rdquo; shows
+          what to read in <em>Building Applications with AI Agents</em>. Go by the title if
+          your edition is numbered differently.
+        </p>
       </header>
 
       <ol className="chapter-list">
@@ -53,9 +58,21 @@ export default function LearningPath({ progress, onToggle }) {
                 <div className="chapter-body">
                   <p className="chapter-goal">{chapter.goal}</p>
 
+                  <h4>In the book</h4>
+                  <ul className="chapter-book">
+                    {chapter.book.map(({ chapter: number, title, focus }) => (
+                      <li key={number}>
+                        <strong>
+                          Book chapter {number}: {title}
+                        </strong>{" "}
+                        <span>Focus on {focus}.</span>
+                      </li>
+                    ))}
+                  </ul>
+
                   {chapter.read.length > 0 && (
                     <>
-                      <h4>Read</h4>
+                      <h4>Read the code</h4>
                       <ul className="chapter-files">
                         {chapter.read.map((path) => (
                           <li key={path}>

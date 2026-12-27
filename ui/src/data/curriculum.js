@@ -1,6 +1,9 @@
 // Curriculum derived from BuildingAgents/guide.md.
 // Each chapter is a learning unit with a goal, key files to read, a short
 // exercise summary, and a completion checkpoint.
+//
+// `book` lists the matching chapters of "Building Applications with AI Agents".
+// Its numbering differs from the numbering here. Titles come from public listings.
 
 export const curriculum = [
   {
@@ -8,6 +11,9 @@ export const curriculum = [
     title: "Chapter 1 — Tool use",
     time: "1-2 hours",
     goal: "Understand how a model chooses a typed function, how arguments are extracted, how the function runs, and how the result is returned to the model.",
+    book: [
+      { chapter: 4, title: "Tool Use", focus: "local tools" },
+    ],
     read: [
       "src/frameworks/langchain/calculator_tool_use.py",
       "src/frameworks/autogen_agents/calculator_tool_use.py",
@@ -22,6 +28,9 @@ export const curriculum = [
     title: "Chapter 2 — State and LangGraph workflows",
     time: "2-3 hours",
     goal: "Replace an implicit while loop with explicit state, nodes, and transitions.",
+    book: [
+      { chapter: 5, title: "Orchestration", focus: "ReAct agents, tool execution, and graphs" },
+    ],
     read: ["src/frameworks/langgraph_agents/langgraph_tool.py"],
     exercise:
       "Sketch the agent -> action -> agent loop, then extend it with a validate node that rejects tool calls exceeding an application limit. Define the new state fields, validator input/output, and user-facing failure message.",
@@ -33,6 +42,9 @@ export const curriculum = [
     title: "Chapter 3 — Memory",
     time: "2 hours",
     goal: "Separate conversation memory from knowledge retrieval and avoid storing information without a purpose.",
+    book: [
+      { chapter: 6, title: "Knowledge and Memory", focus: "conversation memory and stored knowledge" },
+    ],
     read: [
       "src/frameworks/langgraph_agents/short_term_memory.py",
       "src/frameworks/langgraph_agents/semantic_memory_langgraph.py",
@@ -48,6 +60,9 @@ export const curriculum = [
     title: "Chapter 4 — Tool and skill selection",
     time: "2-3 hours",
     goal: "Use retrieval or hierarchy to reduce the number of tools exposed to the model at one time.",
+    book: [
+      { chapter: 5, title: "Orchestration", focus: "standard, semantic, and hierarchical tool selection" },
+    ],
     read: [
       "src/frameworks/langchain/semantic_skill_selection.py",
       "src/frameworks/langchain/langchain_embedding_skill_selection.py",
@@ -63,6 +78,10 @@ export const curriculum = [
     title: "Chapter 5 — Reflection and iterative improvement",
     time: "2 hours",
     goal: "Understand agent patterns where a model creates a candidate, critiques it, and revises it.",
+    book: [
+      { chapter: 7, title: "Learning in Agentic Systems", focus: "Reflexion and experiential learning" },
+      { chapter: 5, title: "Orchestration", focus: "reflection agents" },
+    ],
     read: [
       "src/frameworks/langgraph_agents/reflexion.py",
       "src/frameworks/langgraph_agents/experiential_learning.py",
@@ -77,6 +96,10 @@ export const curriculum = [
     title: "Chapter 6 — A domain agent",
     time: "3-4 hours",
     goal: "Build a reliable application, not only a chat demo.",
+    book: [
+      { chapter: 2, title: "Designing Agent Systems", focus: "core components and design trade-offs" },
+      { chapter: 13, title: "Human-Agent Collaboration", focus: "how much an agent should do on its own" },
+    ],
     read: [
       "src/frameworks/langgraph_agents/ecommerce_customer_support/customer_support_agent.py",
       "src/frameworks/langgraph_agents/financial_services/financial_services_agent.py",
@@ -94,6 +117,9 @@ export const curriculum = [
     title: "Chapter 7 — Multi-agent systems",
     time: "3-4 hours",
     goal: "Learn when specialization helps and how to route and coordinate work.",
+    book: [
+      { chapter: 8, title: "From One Agent to Many", focus: "when to use several agents, and how they coordinate" },
+    ],
     read: [
       "src/frameworks/langgraph_agents/supply_chain/supply_chain_logistics_multi_agent.py",
       "src/frameworks/langgraph_agents/supply_chain/redis_streams_multi_agent_supply_chain.py",
@@ -110,6 +136,9 @@ export const curriculum = [
     title: "Chapter 8 — MCP and A2A",
     time: "2-3 hours",
     goal: "Separate an agent's orchestration from capabilities supplied by another process or agent.",
+    book: [
+      { chapter: 4, title: "Tool Use", focus: "Model Context Protocol" },
+    ],
     read: [
       "src/common/mcp/MCP_math_server.py",
       "src/common/mcp/MCP_weather_server.py",
@@ -128,6 +157,9 @@ export const curriculum = [
     title: "Chapter 9 — Evaluation",
     time: "3-4 hours",
     goal: "Turn an agent from 'looks good' into something measurable.",
+    book: [
+      { chapter: 9, title: "Validation and Measurement", focus: "how to test and score agents" },
+    ],
     read: [
       "src/common/evaluation/metrics.py",
       "src/common/evaluation/ai_judge.py",
@@ -144,6 +176,9 @@ export const curriculum = [
     title: "Chapter 10 — Observability and debugging",
     time: "2-3 hours",
     goal: "Diagnose agent behavior using evidence instead of prompt guesses.",
+    book: [
+      { chapter: 10, title: "Monitoring in Production", focus: "metrics, logs, and traces" },
+    ],
     read: [
       "src/common/observability/loki_logger.py",
       "src/common/observability/instrument_tempo.py",
@@ -160,6 +195,9 @@ export const curriculum = [
     title: "Chapter 11 — Fine-tuning",
     time: "3-5 hours",
     goal: "Understand fine-tuning as a measurable behavior change, not the default answer to every agent problem.",
+    book: [
+      { chapter: 7, title: "Learning in Agentic Systems", focus: "fine-tuning" },
+    ],
     read: [
       "src/fine_tuning/supervised_fine_tuning.py",
       "src/fine_tuning/direct_preference_optimization.py",
@@ -176,6 +214,11 @@ export const curriculum = [
     title: "Capstone project",
     time: "open-ended",
     goal: "Build a small operations assistant that ties every chapter together end to end.",
+    book: [
+      { chapter: 11, title: "Improvement Loops", focus: "feedback and experiments" },
+      { chapter: 12, title: "Protecting Agentic Systems", focus: "keeping the agent safe" },
+      { chapter: 13, title: "Human-Agent Collaboration", focus: "approvals" },
+    ],
     read: [],
     exercise:
       "Accept a typed request, retrieve the relevant record, select one specialist/tool category, validate proposed side effects, request approval for sensitive changes, execute approved actions, record state, return a structured result, and emit logs/traces — backed by a deterministic evaluation suite. Keep the tool count small: two read-only tools, one reversible write tool, one escalation tool.",

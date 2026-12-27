@@ -321,6 +321,7 @@ a {
   color: var(--text-muted);
 }
 
+.chapter-book,
 .chapter-files {
   margin: 0;
   padding-left: 1.1em;
