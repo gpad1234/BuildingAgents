@@ -5,6 +5,7 @@ from typing import Annotated, Sequence, TypedDict
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langchain_core.runnables import RunnableLambda
 from langchain_core.tools import tool
+from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, StateGraph
 
 from src.common.claude import make_llm, message_text
@@ -91,16 +92,14 @@ workflow.add_conditional_edges(
     },
 )
 workflow.add_edge("action", "agent")
-graph = workflow.compile()
 
-# Ask your own question by adding it after the command, in quotes.
-question = " ".join(sys.argv[1:]) or (
-    "what's 3 plus 5 raised to the 2.743. also what's 17.24 - 918.1241"
-)
-result = graph.invoke({"messages": [HumanMessage(question)]})
+# 6. Memory: the checkpointer saves the messages after each step, filed under a thread_id.
+# It lives in this program's memory, so it is gone when the program ends.
+graph = workflow.compile(checkpointer=MemorySaver())
+config = {"configurable": {"thread_id": "1"}}
 
-print("Conversation Messages:")
-for idx, message in enumerate(result["messages"], start=1):
+
+def show(idx, message):
     if isinstance(message, HumanMessage):
         print(f"{idx}. Human: {message.content}")
     elif isinstance(message, AIMessage):
@@ -111,3 +110,19 @@ for idx, message in enumerate(result["messages"], start=1):
         print(f"{idx}. Tool ({message.tool_call_id}): {message.content}")
     else:
         print(f"{idx}. Unknown Message Type: {message}")
+
+
+# Ask your own questions by adding them after the command, each in its own quotes.
+questions = sys.argv[1:] or [
+    "what's 3 plus 5 raised to the 2.743. also what's 17.24 - 918.1241",
+    "now double the first answer",
+]
+
+print("Conversation Messages:")
+shown = 0
+for question in questions:
+    # Send only the new question; the checkpointer adds the earlier messages.
+    result = graph.invoke({"messages": [HumanMessage(question)]}, config)
+    for idx, message in enumerate(result["messages"][shown:], start=shown + 1):
+        show(idx, message)
+    shown = len(result["messages"])
