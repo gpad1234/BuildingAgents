@@ -1,20 +1,19 @@
 # Building Applications with AI Agents
 
-[Overview](#overview) • [Book](#book) • [Features](#features) • [Installation](#installation) • [Usage](#usage) • [Directory Structure](#directory-structure) • [Examples](#examples) • [Testing](#testing) • [Contributing](#contributing) • [License](#license)
+[Overview](#overview) • [Book](#book) • [What works today](#what-works-today) • [Installation](#installation) • [Usage](#usage) • [Tokens and cost](#tokens-and-cost) • [Learning UI](#learning-ui) • [Evaluation](#evaluation) • [Observability](#observability) • [Directory structure](#directory-structure) • [Testing](#testing) • [Contributing](#contributing)
 
 ---
 
 ## Overview
 
-This repository provides a **unified, multi-framework platform** for designing, implementing, and evaluating AI-powered agents. By separating **scenario definitions** from **framework-specific code**, we enable:
+Runnable examples for learning to design, build, and evaluate AI agents. It is a collection of separate scripts, not a single app.
 
-* A **single spec** for each scenario (under `src/common/scenarios/`).
-* **Parallel implementations** in LangGraph, LangChain, Autogen (and more).
-* A **shared evaluation harness** to compare outputs across frameworks.
-* **Built-in observability** (Loki logging & OpenTelemetry/Tempo).
-* **Unit tests** for core utilities and telemetry setup.
+* **Eight business agents** built with LangGraph and Claude, including one with a supervisor and three specialists.
+* **Focused examples** of tool use, memory, reflection, and tool selection in LangChain, LangGraph, and AutoGen.
+* **Shared code** for Claude setup, token and cost tracking, evaluation, logging, and tracing.
+* **A learning guide** ([guide.md](guide.md)) and a [React learning UI](#learning-ui) to go with it.
 
-Whether you’re building an e-commerce support bot, an IT support desk assistant, a voice agent, or anything in between, this codebase helps you scale from prototype to production coverage—while maintaining consistency and reusability.
+The business agents' tools are stand-ins: they print and log what they would do, and never touch a real system.
 
 ---
 
@@ -32,291 +31,215 @@ All scenarios, architectural patterns, and observability examples reflect the le
 
 ---
 
-## Features
+## What works today
 
-* **Framework-Agnostic Scenario Specs**
-  Each scenario under `src/common/scenarios/<scenario_name>/` contains:
+| Part | Model | Status |
+|---|---|---|
+| Customer support, financial services, IT help desk, healthcare intake, legal review, SOC analyst, supply chain (single agent and supervisor) | Claude | Working |
+| AI judge (`src/common/evaluation/ai_judge.py`) | Claude | Working |
+| LangChain and LangGraph basics, AutoGen, graph RAG, voice agent | OpenAI | Not yet moved to Claude; some need fixes |
+| Supply chain on Redis, Ray, or Temporal | OpenAI | Not yet moved to Claude; the Temporal version needs a fix |
+| Batch evaluation | Any | Needs extra packages, and doesn't read Claude's tool calls yet |
+| Fine-tuning | Open models | Needs PyTorch and other extra packages; a GPU is recommended |
 
-  * `spec.md`: A plain-English description of the user journey and success criteria.
-  * `data/`: Sample input/output JSON for quick tests or demos.
-  * `evaluation/`: A shared `run_eval.py` harness plus a “gold” evaluation set (JSON or CSV).
-
-* **Multi-Framework Implementations**
-  Implement each scenario in parallel under:
-
-  * `src/frameworks/langgraph/`
-  * `src/frameworks/autogen/`
-    *(Easily add more frameworks by following the same folder patterns.)*
-
-* **Built-In Observability**
-
-  * **Loki Logger**:
-    `src/common/observability/loki_logger.py` posts structured logs to a local Loki endpoint.
-  * **OpenTelemetry / Tempo**:
-    `src/common/observability/instrument_tempo.py` sets up an OTLP exporter and instruments spans (parent & child) to Tempo.
-
-* **Unit Tests for Core Utilities & Telemetry**
-
-  * Tests for evaluation utilities:
-    `tests/evaluation/test_ai_judge.py` & `test_memory_evaluation.py`
-  * Tests for observability code (monkeypatching exporters):
-    `tests/observability/test_loki_logger.py` & `test_instrument_tempo.py`
+The learning UI marks the examples that still use OpenAI or don't run yet, with the reason.
 
 ---
 
 ## Installation
 
-1. **Clone the Repo**
+You need **Python 3.12** and an [Anthropic API key](https://platform.claude.com/).
+
+1. **Clone the repo**
 
    ```bash
    git clone https://github.com/gpad1234/BuildingAgents.git
    cd BuildingAgents
    ```
 
-2. **Create a Conda (or Virtualenv) Environment**
+2. **Create an environment and install the packages**
 
    ```bash
-   # Using Conda
+   python3.12 -m venv venv
+   source venv/bin/activate
+   python -m pip install -r requirements.txt
+   ```
+
+   Or with Conda:
+
+   ```bash
    conda env create -f environment.yml
-   conda activate agents
+   conda activate building-agents
    ```
 
-3. **Install Python Dependencies (and Editable “src” Packages)**
+3. **Set your API key**
 
    ```bash
-   pip install -r requirements.txt
-   pip install -e src
+   export ANTHROPIC_API_KEY="..."
    ```
 
-   * `pip install -e src` ensures that modules under `src/` (e.g., `common.*`, `frameworks.*`) are importable.
+   Never commit API keys.
 
 ---
 
 ## Usage
 
-### 1. Running a Scenario Evaluation
+Run everything from the repo root with `python -m`. Running a file directly fails with `No module named 'src'`.
 
-Each scenario includes a shared evaluator script:
-
-```bash
-# From the repo root:
-cd src/common/scenarios/ecommerce_customer_support/evaluation
-
-python -m src.common.evaluation.batch_evaluation \
-  --dataset src/common/evaluation/scenarios/ecommerce_customer_support_evaluation_set.json \
-  --graph_py src/frameworks/langgraph_agents/ecommerce_customer_support/customer_support_agent.py
-```
-
-
-### 2. Launching a Single Framework Agent
-
-If you want to manually run the LangGraph version of the e-commerce agent:
+### Run an agent
 
 ```bash
-python - << 'PYCODE'
-from frameworks.langgraph.scenarios.ecommerce_customer_support.implementation import run_ecommerce_support
-
-payload = {
-  "order": {"order_id": "A12345", "status": "Delivered", "total": 19.99},
-  "messages": [{"type": "human", "content": "My mug arrived broken. Refund?"}]
-}
-
-response = run_ecommerce_support(payload)
-print(response)
-PYCODE
+python -m src.frameworks.langgraph_agents.ecommerce_customer_support.customer_support_agent
 ```
 
-Replace `run_ecommerce_support` and the payload shape for other scenarios or frameworks accordingly.
+The other agents under `src/frameworks/langgraph_agents/`:
 
-### 3. Observability
+| Agent | Module (after `src.frameworks.langgraph_agents.`) |
+|---|---|
+| Financial services | `financial_services.financial_services_agent` |
+| IT help desk | `it_helpdesk.it_helpdesk_agent` |
+| Healthcare intake | `healthcare.healthcare_patient_intake_agent` |
+| Legal review | `legal.legal_document_review_agent` |
+| SOC analyst | `soc.soc_analyst_agent` |
+| Supply chain | `supply_chain.supply_chain_logistics_agent` |
+| Supply chain with supervisor | `supply_chain.supply_chain_logistics_multi_agent` |
 
-* **Loki Logging**
-  Any call to `log_to_loki(label, message)` in your code sends a JSON payload to:
+Messages such as `[loki] not reachable` or `Missing Traceloop API key` only mean that optional logging or tracing is off.
 
-  ```
-  http://localhost:3100/loki/api/v1/push
-  ```
+### Call an agent from Python
 
-  Point Grafana/Loki at that endpoint to view logs in real time.
+```python
+from langchain_core.messages import HumanMessage
 
-* **OpenTelemetry / Tempo**
+from src.common.claude import message_text
+from src.frameworks.langgraph_agents.ecommerce_customer_support.customer_support_agent import graph
 
-  ```python
-  from common.observability.instrument_tempo import do_work
-  do_work()  # Emits a parent span and three child spans to the OTLP endpoint (localhost:3200)
-  ```
+result = graph.invoke({
+    "order": {"order_id": "A12345", "status": "Delivered", "total": 19.99},
+    "messages": [HumanMessage(content="My mug arrived broken. Refund?")],
+})
+print(message_text(result["messages"][-1]))
+```
 
-  To instrument your own functions, import `tracer = common.observability.instrument_tempo.tracer` and wrap code in `with tracer.start_as_current_span("span-name"):` blocks.
+### Choose a model
+
+The agents use Claude Haiku (`claude-haiku-5-5`) by default to keep costs low. To use a stronger model for one run:
+
+```bash
+AGENT_MODEL=claude-opus-5-5 python -m src.frameworks.langgraph_agents.legal.legal_document_review_agent
+```
 
 ---
 
-## Directory Structure
+## Tokens and cost
 
-Here’s a bird’s-eye view of how everything is organized:
+Tokens are small chunks of text. You pay for what you send (input) and what Claude writes (output). Each run ends with an estimate:
 
 ```
-agents/
-├── .gitignore
-├── README.md
-├── environment.yml
-├── package.json
-├── requirements.txt
-├── conftest.py                 # Ensures src/ is on PYTHONPATH for pytest
-│
-├── resources/                  # Static assets (e.g., book cover)
-│   └── book_cover.jpeg
-│
+[usage] customer_support: 3 model calls, 3,022 tokens in, 403 tokens out, about $0.0005
+```
+
+To see your totals by agent:
+
+```bash
+python -m src.common.claude
+```
+
+Counts are saved to `usage_log.csv`, which git ignores and which never contains message text. The figures are estimates based on the price table in `src/common/claude.py`, and nothing here limits spending. Your actual bill is in the [Claude Console](https://platform.claude.com/).
+
+---
+
+## Learning UI
+
+A local React app with the chapter guide, searchable example cards, and copyable commands. With Node.js installed:
+
+```bash
+cd ui
+npm install
+npm run dev
+```
+
+Then open the address it prints, normally <http://localhost:5173>.
+
+---
+
+## Evaluation
+
+The AI judge scores an answer from 0 to 1, with or without a reference answer:
+
+```bash
+python -m src.common.evaluation.ai_judge \
+  --prediction "Paris is in Germany." \
+  --reference "Paris is in France."
+```
+
+Test cases for each business area are in `src/common/evaluation/scenarios/`. Two known problems: the healthcare file contains e-commerce cases, and the batch evaluator (`batch_evaluation.py`) doesn't work with the Claude agents yet.
+
+---
+
+## Observability
+
+Logging and tracing are optional. With Docker installed, this starts Loki, Tempo, Promtail, and Grafana (<http://localhost:3000>):
+
+```bash
+docker compose -f src/common/observability/docker-compose.yaml up
+```
+
+* **Logs:** the agents' tools call `log_to_loki(label, message)`, which posts to `http://localhost:3100`.
+* **Traces:** the agents start Traceloop, which needs its own API key. `instrument_tempo.py` is a separate OpenTelemetry example, but it currently sends to port 3200 rather than Tempo's receiver on 4317.
+
+---
+
+## Directory structure
+
+```
+BuildingAgents/
+├── guide.md                    # 11-chapter learning guide
+├── requirements.txt            # Packages for the Claude agents and tests
+├── environment.yml             # The same packages, for Conda
 ├── src/
-│   ├── common/                 # Framework-agnostic modules
-│   │   ├── evaluation/         # AIJudge, memory_evaluation, metrics
-│   │   │   ├── ai_judge.py
-│   │   │   ├── batch_evaluation.py
-│   │   │   ├── memory_evaluation.py
-│   │   │   └── metrics.py
-│   │   │
-│   │   ├── observability/      # Loki + OpenTelemetry helpers
-│   │   │   ├── loki_logger.py
-│   │   │   └── instrument_tempo.py
-│   │   │
-│   │   └── scenarios/          # Scenario specs, data, evaluation harnesses
-│   │       ├── ecommerce_customer_support/
-│   │       │   ├── spec.md
-│   │       │   ├── data/
-│   │       │   │   ├── sample_input.json
-│   │       │   │   └── sample_expected.json
-│   │       │   └── evaluation/
-│   │       │       ├── run_eval.py
-│   │       │       └── ecommerce_customer_support_evaluation_set.json
-│   │       │
-│   │       └── flight_booking/
-│   │           ├── spec.md
-│   │           ├── data/
-│   │           │   ├── sample_request.json
-│   │           │   └── sample_expected.json
-│   │           └── evaluation/
-│   │               ├── run_eval.py
-│   │               └── flight_booking_full_eval.json
-│   │
-│   └── frameworks/             # One folder per agent framework
-│       ├── autogen/
-│       │   └── scenarios/
-│       │       └── ecommerce_customer_support/
-│       │           └── implementation.py
-│       │
-│       ├── langchain/
-│       │   └── scenarios/
-│       │       └── ecommerce_customer_support/
-│       │           └── implementation.py
-│       │
-│       └── langgraph/
-│           └── scenarios/
-│               └── ecommerce_customer_support/
-│                   └── implementation.py
-│
-└── tests/                      # Unit tests (pytest)
-    ├── evaluation/
-    │   ├── test_ai_judge.py
-    │   └── test_memory_evaluation.py
-    │
-    └── observability/
-        ├── test_loki_logger.py
-        └── test_instrument_tempo.py
+│   ├── common/
+│   │   ├── claude.py           # Model setup, tool loop, token and cost tracking
+│   │   ├── evaluation/         # AI judge, metrics, batch evaluation, scenarios/
+│   │   ├── observability/      # Loki, Tempo, Grafana setup
+│   │   ├── mcp/                # MCP-style demo servers
+│   │   ├── a2a/                # Agent-to-agent demo
+│   │   └── graph_rag.py
+│   ├── fine_tuning/            # SFT, DPO, and reinforcement learning
+│   └── frameworks/
+│       ├── langgraph_agents/   # Business agents, memory, reflexion
+│       ├── langchain/          # Tool use and tool selection
+│       ├── autogen_agents/
+│       └── open_ai/            # Voice agent, automated agent design
+├── tests/
+└── ui/                         # React learning UI
 ```
 
----
-
-## Examples
-
-### 1. Running a LangChain Agent (Ecommerce Support)
-
-```bash
-# From repo root:
-cd src/frameworks/langchain/scenarios/ecommerce_customer_support
-
-# Example usage:
-python - << 'PYCODE'
-from frameworks.langchain.scenarios.ecommerce_customer_support.implementation import run_ecommerce_support
-
-payload = {
-  "order": {"order_id": "A12345", "status": "Delivered", "total": 19.99},
-  "messages": [{"type": "human", "content": "My mug arrived broken. Refund?"}]
-}
-
-response = run_ecommerce_support(payload)
-print(response)
-PYCODE
-```
-
-### 2. Running a LangGraph Agent (Ecommerce Support)
-
-```bash
-# From repo root:
-cd src/frameworks/langgraph/scenarios/ecommerce_customer_support
-
-# Example usage:
-python - << 'PYCODE'
-from frameworks.langgraph.scenarios/ecommerce_customer_support.implementation import run_ecommerce_support
-
-payload = {
-  "order": {"order_id": "A12345", "status": "Delivered", "total": 19.99},
-  "messages": [{"type": "human", "content": "My mug arrived broken. Refund?"}]
-}
-
-response = run_ecommerce_support(payload)
-print(response)
-PYCODE
-```
+`langgraph_env.yml` is an older environment export and isn't needed.
 
 ---
 
 ## Testing
 
-We use **pytest** for all unit tests:
-
-* **Evaluation utilities tests**:
-
-  * `tests/evaluation/test_ai_judge.py`
-  * `tests/evaluation/test_memory_evaluation.py`
-
-* **Observability tests**:
-
-  * `tests/observability/test_loki_logger.py`
-  * `tests/observability/test_instrument_tempo.py`
-
-To run the full test suite:
+A small set that needs no API key:
 
 ```bash
-cd BuildingAgents
-pytest -q
+pytest -q tests/evaluation tests/observability
 ```
 
-All tests should pass without errors.
+Everything except fine-tuning, which needs PyTorch:
+
+```bash
+pytest -q --ignore=tests/fine_tuning
+```
+
+The second command includes two tests that call Claude, at a fraction of a cent.
 
 ---
 
 ## Contributing
 
-We welcome contributions! To add a new scenario or framework, follow these steps:
-
-1. **Add a new scenario spec**
-
-   * Create `src/common/scenarios/<your_scenario>/`.
-   * Write a `spec.md` (plain-English description), add sample JSON under `data/`, and place full evaluation “gold” JSON/CSV in `evaluation/`.
-
-2. **Implement the scenario in each framework**
-
-   * LangGraph: `src/frameworks/langgraph/scenarios/<your_scenario>/implementation.py`
-   * LangChain: `src/frameworks/langchain/scenarios/<your_scenario>/implementation.py`
-   * Autogen: `src/frameworks/autogen/scenarios/<your_scenario>/implementation.py`
-   * (Follow the same pattern for any new framework.)
-
-3. **Write or update tests**
-
-   * If you add new utilities under `common/` or `observability/`, include tests under `tests/evaluation/` or `tests/observability/`.
-   * For a new scenario, you can add a quick smoke test under `tests/scenarios/<your_scenario>/test_spec_consistency.py` to verify all frameworks produce at least valid JSON output.
-
-4. **Submit a Pull Request**
-
-   * Verify all existing tests pass (`pytest -q`).
-   * Update this `README.md` if you introduce new high-level functionality or folders.
-
+1. For a new agent, add a folder under `src/frameworks/langgraph_agents/`. Use `make_llm` and `run_tool_loop` from `src/common/claude.py` so its cost is tracked.
+2. Add its evaluation cases to `src/common/evaluation/scenarios/` as JSONL.
+3. Add tests under `tests/`, and run `pytest -q --ignore=tests/fine_tuning`.
+4. Update this README and `ui/src/data/catalog.js`, then open a pull request.

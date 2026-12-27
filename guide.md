@@ -118,40 +118,50 @@ Useful knowledge before reaching the advanced chapters:
 
 ## Environment setup
 
-From the repository root:
+From the repository root, with Python 3.12:
+
+```bash
+python3.12 -m venv venv
+source venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+If you use Conda:
 
 ```bash
 conda env create -f environment.yml
-conda activate langgraph-insight
-python -m pip install -r requirements.txt
+conda activate building-agents
 ```
 
-If you use `venv`:
-
-```bash
-python3.11 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-```
-
-The minimal requirements file supports the early LangChain/LangGraph examples.
-Some advanced examples import additional packages or connect to external
+These packages cover the Claude business agents, the AI judge, and the tests.
+Some other examples import additional packages or connect to external
 services. Install those only when beginning the corresponding lesson rather
 than treating all examples as one dependency set.
 
 ### API credentials
 
-Many examples expect an OpenAI API key:
+The business agents and the AI judge use Claude, so set an Anthropic API key:
 
 ```bash
-export OPENAI_API_KEY="..."
+export ANTHROPIC_API_KEY="..."
 ```
 
 Keep secrets in your shell environment or an untracked local secret file.
-Never commit API keys. Other examples may require credentials for systems such
-as Slack, Zapier, Redis, or external data providers; read the selected file
-before running it.
+Never commit API keys. Many of the smaller framework examples are still
+written for OpenAI and have not been moved to Claude yet; the
+[README](README.md#what-works-today) lists what works today. Other examples may
+require credentials for systems such as Slack, Zapier, Redis, or external data
+providers; read the selected file before running it.
+
+### Tokens and cost
+
+Every agent run calls a paid API and ends with an estimate of its tokens and
+cost. The default model, Claude Haiku, costs a fraction of a cent per run. To
+see your totals:
+
+```bash
+python -m src.common.claude
+```
 
 ### Verify the checkout
 
@@ -918,8 +928,8 @@ install every package indiscriminately.
 
 Use this as the working plan:
 
-- [ ] Environment created with Python 3.11.
-- [ ] OpenAI credential configured without committing it.
+- [ ] Environment created with Python 3.12.
+- [ ] Anthropic API key configured without committing it.
 - [ ] Calculator tool loop traced end to end.
 - [ ] One custom tool added and validated.
 - [ ] LangGraph state and routing understood.
