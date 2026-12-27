@@ -1,16 +1,14 @@
 import argparse
 import operator
-import sqlite3
-from pathlib import Path
 from typing import Annotated, Sequence, TypedDict
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langchain_core.runnables import RunnableLambda
 from langchain_core.tools import tool
-from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, StateGraph
 
 from src.common.claude import make_llm, message_text
+from src.common.memory import open_memory
 
 
 # 1. Tools: ordinary functions. Claude sees the name, description, and argument types.
@@ -97,17 +95,8 @@ workflow.add_edge("action", "agent")
 
 # 6. Memory: the checkpointer saves the messages after each step, filed under a thread_id.
 # They go in a database file in the project folder, so they are still there next time.
-class FileMemory(SqliteSaver):
-    def put(self, config, checkpoint, metadata, new_versions):
-        # LangGraph 0.4 adds a copy of the new messages here that SqliteSaver can't store.
-        # The messages themselves are saved in the checkpoint, so nothing is lost.
-        metadata = {key: value for key, value in metadata.items() if key != "writes"}
-        return super().put(config, checkpoint, metadata, new_versions)
-
-
-MEMORY_FILE = Path(__file__).resolve().parents[3] / "agent_memory.db"
-connection = sqlite3.connect(MEMORY_FILE, check_same_thread=False)
-graph = workflow.compile(checkpointer=FileMemory(connection))
+memory = open_memory()
+graph = workflow.compile(checkpointer=memory)
 
 
 def show(idx, message):
@@ -150,4 +139,4 @@ for turn in turns:
         show(idx, message)
     shown = len(result["messages"])
 
-connection.close()
+memory.conn.close()

@@ -285,6 +285,16 @@ export const items = [
   },
   {
     category: "domains",
+    name: "Customer Support with refund approval",
+    path: "src/frameworks/langgraph_agents/ecommerce_customer_support/customer_support_agent_with_approval.py",
+    description: "The support agent, but it pauses and asks a person before it issues a refund.",
+    runCommand:
+      "python -m src.frameworks.langgraph_agents.ecommerce_customer_support.customer_support_agent_with_approval",
+    requires: ["ANTHROPIC_API_KEY"],
+    model: "claude-haiku-5-5",
+  },
+  {
+    category: "domains",
     name: "Financial services agent",
     path: "src/frameworks/langgraph_agents/financial_services/financial_services_agent.py",
     description: "Transaction processing and customer responses for a financial-services support scenario.",
