@@ -133,9 +133,8 @@ export const items = [
     path: "src/frameworks/langgraph_agents/langgraph_tool.py",
     description: "The minimal LangGraph state machine: AgentState, call_model, should_continue, call_tools, END.",
     runCommand: "python -m src.frameworks.langgraph_agents.langgraph_tool",
-    requires: ["OPENAI_API_KEY"],
-    broken: true,
-    notes: "The script uses a model and tools that are never defined.",
+    requires: ["ANTHROPIC_API_KEY"],
+    model: "claude-haiku-5-5",
   },
   {
     category: "frameworks",
