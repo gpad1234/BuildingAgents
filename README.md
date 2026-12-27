@@ -36,7 +36,7 @@ All scenarios, architectural patterns, and observability examples reflect the le
 | Part | Model | Status |
 |---|---|---|
 | Customer support, financial services, IT help desk, healthcare intake, legal review, SOC analyst, supply chain (single agent and supervisor) | Claude | Working |
-| Customer support with refund approval (pauses for a person) | Claude | Working |
+| Customer support with action checks and refund approval (pauses for a person) | Claude | Working |
 | AI judge (`src/common/evaluation/ai_judge.py`) | Claude | Working |
 | LangChain calculator and Agent Studio (`lab/`) | Claude | Working |
 | LangGraph tool loop, Wikipedia lookup, short-term memory, reflexion, experiential learning | Claude | Working |
@@ -202,13 +202,13 @@ python -m src.common.evaluation.ai_judge \
   --reference "Paris is in France."
 ```
 
-To score the refund-approval support agent on 12 customer messages, three times each:
+To score the refund-approval support agent on 19 customer messages, three times each:
 
 ```bash
 python -m src.common.evaluation.evaluate_support_agent --repeat 3
 ```
 
-It checks that the agent asked for the right actions and replied to the customer, and lists what went wrong. The cases are in `src/common/evaluation/scenarios/support_agent_cases.jsonl`. A full run costs about $0.02 with Claude Haiku.
+It reports two scores and lists what went wrong: *asked* is whether Claude requested the right actions, and *ran* is whether the right actions happened and the customer got a reply. The cases are in `src/common/evaluation/scenarios/support_agent_cases.jsonl`. A full run costs about $0.03 with Claude Haiku.
 
 Test cases for each business area are in `src/common/evaluation/scenarios/`. Two known problems: the healthcare file contains e-commerce cases, and the batch evaluator (`batch_evaluation.py`) doesn't work with the Claude agents yet.
 

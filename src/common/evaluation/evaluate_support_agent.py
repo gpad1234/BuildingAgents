@@ -1,9 +1,12 @@
 """
 Score the refund-approval support agent on a list of customer messages.
 
-Each case lists the actions the agent should ask for. A run passes if it asked for exactly
-those, once each, and also replied to the customer. Every case runs several times, because
-the same message can get a different result. It doesn't judge how well replies are worded.
+Each case lists the right actions. Every run gets two marks:
+  asked  Claude asked for exactly those actions, once each (its judgment)
+  ran    exactly those actions happened, and a reply was sent (what the store would see)
+They differ when the code or a person stops something Claude asked for. Every case runs
+several times, because the same message can get a different result. It doesn't judge how
+well replies are worded.
 
     python -m src.common.evaluation.evaluate_support_agent --repeat 3
 """
@@ -11,6 +14,7 @@ import argparse
 import contextlib
 import io
 import json
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -38,14 +42,11 @@ def run_case(case):
     return graph.get_state(config).values["messages"]
 
 
-def score(case, messages):
-    """Return a list of problems. An empty list means the run passed."""
-    calls = [call for m in messages for call in getattr(m, "tool_calls", [])]
-    actions = [call for call in calls if call["name"] != REPLY_TOOL]
+def compare(expect, actions):
+    """List the expected actions that are missing, and the extra ones."""
     problems = []
-
     unmatched = list(actions)
-    for want in case["expect"]:
+    for want in expect:
         details = {key: value for key, value in want.items() if key != "tool"}
         for call in unmatched:
             if call["name"] == want["tool"] and details.items() <= call["args"].items():
@@ -53,10 +54,24 @@ def score(case, messages):
                 break
         else:
             problems.append(f"missing {want['tool']}({details})")
-    problems += [f"unexpected {call['name']}({call['args']})" for call in unmatched]
+    return problems + [f"unexpected {call['name']}({call['args']})" for call in unmatched]
 
-    if len(calls) == len(actions):
-        problems.append("no reply sent to the customer")
+
+def score(case, messages):
+    """Return the problems for each mark. An empty list means it passed."""
+    calls = [call for m in messages for call in getattr(m, "tool_calls", [])]
+    succeeded = {m.tool_call_id for m in messages if m.type == "tool" and m.status == "success"}
+    ran = [call for call in calls if call["id"] in succeeded]
+
+    declined = not case.get("decision", {"approved": True})["approved"]
+    should_run = [w for w in case["expect"] if not (declined and w["tool"] in agent.NEEDS_APPROVAL)]
+
+    problems = {
+        "asked": compare(case["expect"], [c for c in calls if c["name"] != REPLY_TOOL]),
+        "ran": compare(should_run, [c for c in ran if c["name"] != REPLY_TOOL]),
+    }
+    if not any(call["name"] == REPLY_TOOL for call in ran):
+        problems["ran"].append("no reply sent to the customer")
     return problems
 
 
@@ -64,7 +79,8 @@ def evaluate(case):
     try:
         return score(case, run_case(case))
     except Exception as error:
-        return [f"crashed: {type(error).__name__}: {error}"]
+        crash = [f"crashed: {type(error).__name__}: {error}"]
+        return {"asked": crash, "ran": crash}
 
 
 def main():
@@ -80,14 +96,18 @@ def main():
     with contextlib.redirect_stdout(io.StringIO()), ThreadPoolExecutor(6) as pool:
         results = list(pool.map(evaluate, jobs))
 
+    print("asked  ran")
     for i, case in enumerate(cases):
         runs = results[i * args.repeat:(i + 1) * args.repeat]
-        print(f"{runs.count([])}/{args.repeat}  {case['id']}")
-        for problems in runs:
-            for problem in problems:
-                print(f"       {problem}")
-    passed = results.count([])
-    print(f"\nScore: {passed}/{len(results)} runs passed ({passed / len(results):.0%})")
+        marks = [f"{sum(not run[mark] for run in runs)}/{args.repeat}" for mark in ("asked", "ran")]
+        print(f"{marks[0]:5}  {marks[1]:5}  {case['id']}")
+        seen = Counter(f"{mark}: {p}" for run in runs for mark in ("asked", "ran") for p in run[mark])
+        for problem, count in seen.items():
+            print(f"              {count}x {problem}")
+    print()
+    for mark in ("asked", "ran"):
+        passed = sum(not run[mark] for run in results)
+        print(f"Score ({mark}): {passed}/{len(results)} runs passed ({passed / len(results):.0%})")
 
 
 if __name__ == "__main__":
