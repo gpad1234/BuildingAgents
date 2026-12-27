@@ -10,15 +10,13 @@ import operator
 import builtins
 from typing import Annotated, Sequence, TypedDict, Optional
 
-from langchain_anthropic import ChatAnthropic
 from langchain.schema import AIMessage, BaseMessage, HumanMessage, SystemMessage
-from langchain_core.messages.tool import ToolMessage
-from langchain.callbacks.streaming_stdout import StreamingStdOutCallbackHandler
 
 from langchain.tools import tool
 from langgraph.graph import StateGraph, END
 
 from traceloop.sdk import Traceloop
+from src.common.claude import make_llm, message_text, run_tool_loop
 from src.common.observability.loki_logger import log_to_loki
 
 
@@ -57,46 +55,7 @@ def update_address_for_order(order_id: str, shipping_address: dict) -> str:
 TOOLS = [send_customer_message, issue_refund, cancel_order, update_address_for_order]
 
 Traceloop.init(disable_batch=True, app_name="customer_support_agent")
-class ToolCapableChatAnthropic(ChatAnthropic):
-    """ChatAnthropic that sends tool calls to the standard Messages endpoint.
-
-    langchain-anthropic 0.1.x (the newest that works with langchain 0.1) routes
-    tool calls to `client.beta.tools`, which current Anthropic SDKs no longer have.
-    Tool use is generally available on `client.messages`, so use that instead.
-    """
-
-    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
-        params = self._format_params(messages=messages, stop=stop, **kwargs)
-        return self._format_output(self._client.messages.create(**params), **kwargs)
-
-
-llm = ToolCapableChatAnthropic(
-    model="claude-opus-5-5",
-    max_tokens=16000,
-    callbacks=[StreamingStdOutCallbackHandler()],
-    verbose=True,
-    model_kwargs={
-        # If Claude declines a request on safety grounds, the API retries it on a
-        # fallback model inside the same call.
-        "extra_headers": {"anthropic-beta": "server-side-fallback-2026-07-01"},
-        "extra_body": {"fallbacks": "default"},
-    },
-).bind_tools(TOOLS)
-
-
-def message_text(message: BaseMessage) -> str:
-    """Return the plain text of a message.
-
-    Claude replies may be a list of content blocks (thinking, text, tool_use)
-    rather than a single string; this keeps only the text blocks.
-    """
-    content = message.content
-    if isinstance(content, str):
-        return content
-    return "".join(
-        block.get("text") or "" for block in content
-        if isinstance(block, dict) and block.get("type") == "text"
-    )
+llm = make_llm("customer_support").bind_tools(TOOLS)
 
 class AgentState(TypedDict):
     order: Optional[dict]  # Make order optional
@@ -122,25 +81,7 @@ def call_model(state: AgentState):
 
     full = [SystemMessage(content=system_prompt)] + history
 
-    reply: BaseMessage = llm.invoke(full)
-    messages = [reply]
-
-    # Run requested tools and call the model again until it stops asking for
-    # tools (Claude may make the business call and the customer message in
-    # separate turns). Capped so a misbehaving model can't loop forever.
-    for _ in range(5):
-        if not getattr(reply, "tool_calls", None):
-            break
-        for tc in reply.tool_calls:
-            print(tc['name'])
-            fn = next(t for t in TOOLS if t.name == tc['name'])
-            out = fn.invoke(tc["args"])
-            messages.append(ToolMessage(content=str(out), tool_call_id=tc["id"]))
-
-        reply = llm.invoke(full + messages)
-        messages.append(reply)
-
-    return {"messages": messages}
+    return {"messages": run_tool_loop(llm, full, TOOLS)}
 
 def construct_graph():
     g = StateGraph(AgentState)

@@ -1,15 +1,20 @@
-# Core language & typing
-typing_extensions>=4.10
+# Use Python 3.12. Covers the Claude agents, evaluation judge, and tests.
 
-# LLM client & tokenizer
-openai>=1.25          # pulled in by langchain-openai but pinned here for clarity
-tiktoken>=0.5.1       # required by OpenAI models for counting tokens
+# LangChain + LangGraph (LangChain 1.x removed imports this code uses)
+langchain==0.3.30
+langchain-community==0.3.31
+langgraph==0.4.7
 
-# LangChain + LangGraph
-langchain==0.1.20
-langchain-openai==0.1.4
-langgraph==0.0.28
+# Claude (Anthropic)
+langchain-anthropic==0.3.22
 
+# Tracing and logging
+traceloop-sdk==0.64.2
+requests
 
-# Claude (Anthropic) support
-langchain-anthropic==0.1.13
+# Tests and small utilities
+pytest
+python-dotenv
+wikipedia
+
+# Not installed: the examples still written for OpenAI also need langchain-openai.

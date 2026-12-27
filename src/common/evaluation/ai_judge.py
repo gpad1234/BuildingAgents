@@ -31,6 +31,8 @@ from typing import Dict, List, Mapping, Optional
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_anthropic import ChatAnthropic
 
+from src.common.claude import make_llm
+
 # metric_name -> (rubric_prompt, requires_reference)
 DEFAULT_RUBRICS: Mapping[str, tuple[str, bool]] = {
     "accuracy": (
@@ -57,14 +59,14 @@ class AIJudge:
     Parameters
     ----------
     llm : ChatAnthropic | None
-        LangChain chat model; defaults to Claude Opus 5.5.
+        LangChain chat model; defaults to the shared model in src/common/claude.py.
     rubrics : Mapping[str, tuple[str,bool]] | None
         Mapping metric → (rubric_prompt, requires_reference).
     """
 
     def __init__(self, *, llm: Optional[ChatAnthropic] = None,
                  rubrics: Optional[Mapping[str, tuple[str, bool]]] = None):
-        self.llm = llm or ChatAnthropic(model="claude-opus-5-5", max_tokens=16000)
+        self.llm = llm or make_llm("ai_judge")
         self.rubrics: Dict[str, tuple[str, bool]] = dict(rubrics or DEFAULT_RUBRICS)
 
     def evaluate(self, prediction: str, reference: Optional[str] = None,

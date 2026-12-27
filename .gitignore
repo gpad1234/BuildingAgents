@@ -92,3 +92,6 @@ dmypy.json
 *.h5
 *.hdf5
 secrets.txt
+
+# Local token and cost log
+usage_log.csv
