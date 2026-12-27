@@ -10,15 +10,13 @@ import operator
 import builtins
 from typing import Annotated, Sequence, TypedDict, Optional
 
-from langchain_openai.chat_models import ChatOpenAI
 from langchain.schema import AIMessage, BaseMessage, HumanMessage, SystemMessage
-from langchain_core.messages.tool import ToolMessage
-from langchain.callbacks.streaming_stdout import StreamingStdOutCallbackHandler
 
 from langchain.tools import tool
 from langgraph.graph import StateGraph, END
 
 from traceloop.sdk import Traceloop
+from src.common.claude import make_llm, message_text, run_tool_loop
 from src.common.observability.loki_logger import log_to_loki
 
 os.environ["OTEL_EXPORTER_OTLP_ENDPOINT"] = "http://localhost:4317"
@@ -86,8 +84,7 @@ TOOLS = [
 ]
 
 Traceloop.init(disable_batch=True, app_name="healthcare_patient_intake_agent")
-llm = ChatOpenAI(model="gpt-4o", temperature=0.0, callbacks=[StreamingStdOutCallbackHandler()],  
-    verbose=True).bind_tools(TOOLS)
+llm = make_llm("healthcare_intake").bind_tools(TOOLS)
 
 class AgentState(TypedDict):
     patient: Optional[dict]  # Patient information
@@ -119,21 +116,7 @@ def call_model(state: AgentState):
 
     full = [SystemMessage(content=system_prompt)] + history
 
-    first: ToolMessage | BaseMessage = llm.invoke(full)
-    messages = [first]
-
-    if getattr(first, "tool_calls", None):
-        for tc in first.tool_calls:
-            print(first)
-            print(tc['name'])
-            fn = next(t for t in TOOLS if t.name == tc['name'])
-            out = fn.invoke(tc["args"])
-            messages.append(ToolMessage(content=str(out), tool_call_id=tc["id"]))
-
-        second = llm.invoke(full + messages)
-        messages.append(second)
-
-    return {"messages": messages}
+    return {"messages": run_tool_loop(llm, full, TOOLS)}
 
 def construct_graph():
     g = StateGraph(AgentState)
@@ -148,4 +131,4 @@ if __name__ == "__main__":
     convo = [HumanMessage(content="Hi, I need to schedule an appointment. I'm having chest pain that started this morning.")]
     result = graph.invoke({"patient": example, "messages": convo})
     for m in result["messages"]:
-        print(f"{m.type}: {m.content}") 
+        print(f"{m.type}: {message_text(m)}") 

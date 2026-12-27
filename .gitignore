@@ -92,4 +92,14 @@ dmypy.json
 *.h5
 *.hdf5
 secrets.txt
+
+# React UI local runtimes and dependencies
+ui/.tools/
+ui/.npm-cache/
+ui/node_modules/
+ui/dist/
+
+# Local token and cost log
+usage_log.csv
+
 node_modules/

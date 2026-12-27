@@ -66,7 +66,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(404, {"error": "Not found."})
             return
         origin = self.headers.get("Origin")
-        if origin and origin not in ("http://localhost:5173", "http://127.0.0.1:5173",
+        if origin and origin not in ("http://localhost:5174", "http://127.0.0.1:5174",
                                      "http://localhost:8765", "http://127.0.0.1:8765"):
             self.send_json(403, {"error": "Origin not allowed."})
             return
@@ -94,8 +94,8 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, json.JSONDecodeError) as exc:
             self.send_json(400, {"error": str(exc)})
             return
-        if not os.environ.get("OPENAI_API_KEY"):
-            self.send_json(503, {"error": "Set OPENAI_API_KEY in the server environment to run the agent."})
+        if not os.environ.get("ANTHROPIC_API_KEY"):
+            self.send_json(503, {"error": "Set ANTHROPIC_API_KEY in the server environment to run the agent."})
             return
         try:
             from src.frameworks.langchain.calculator_tool_use import run_calculator

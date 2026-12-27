@@ -9,15 +9,14 @@ import json
 import operator
 from typing import Annotated, Sequence, TypedDict, Optional
 
-from langchain_openai.chat_models import ChatOpenAI
 from langchain.schema import AIMessage, BaseMessage, HumanMessage, SystemMessage
 from langchain_core.messages.tool import ToolMessage
-from langchain.callbacks.streaming_stdout import StreamingStdOutCallbackHandler
 
 from langchain.tools import tool
 from langgraph.graph import StateGraph, END
 
 from traceloop.sdk import Traceloop
+from src.common.claude import make_llm, message_text, run_tool_loop
 from src.common.observability.loki_logger import log_to_loki
 
 os.environ["OTEL_EXPORTER_OTLP_ENDPOINT"] = "http://localhost:4317"
@@ -146,7 +145,7 @@ def handle_compliance(compliance_type: str = None, **kwargs) -> str:
 SUPPLIER_TOOLS = [evaluate_suppliers, handle_compliance, send_logistics_response]
 
 Traceloop.init(disable_batch=True, app_name="supply_chain_logistics_agent")
-llm = ChatOpenAI(model="gpt-4o", temperature=0.0, callbacks=[StreamingStdOutCallbackHandler()], verbose=True)
+llm = make_llm("supply_chain_multi")
 
 # Bind tools to specialized LLMs
 inventory_llm = llm.bind_tools(INVENTORY_TOOLS)
@@ -177,11 +176,14 @@ def supervisor_node(state: AgentState):
 
     full = [SystemMessage(content=supervisor_prompt)] + history
     response = llm.invoke(full)
+    response.name = "supervisor"
     return {"messages": [response]}
 
 # Specialist Node Template
 def specialist_node(state: AgentState, specialist_llm, system_prompt: str):
-    history = state["messages"]
+    # Leave out the supervisor's routing reply: Claude requires the conversation
+    # to end with a user message.
+    history = [m for m in state["messages"] if m.name != "supervisor"]
     operation = state.get("operation", {})
     if not operation:
         operation = {"operation_id": "UNKNOWN", "type": "general", "priority": "medium", "status": "active"}
@@ -190,23 +192,8 @@ def specialist_node(state: AgentState, specialist_llm, system_prompt: str):
     
     full = [SystemMessage(content=full_prompt)] + history
 
-    first: ToolMessage | BaseMessage = specialist_llm.invoke(full)
-    messages = [first]
-
-    if getattr(first, "tool_calls", None):
-        for tc in first.tool_calls:
-            print(first)
-            print(tc['name'])
-            # Find the tool (assuming tools are unique by name across all)
-            all_tools = INVENTORY_TOOLS + TRANSPORTATION_TOOLS + SUPPLIER_TOOLS
-            fn = next(t for t in all_tools if t.name == tc['name'])
-            out = fn.invoke(tc["args"])
-            messages.append(ToolMessage(content=str(out), tool_call_id=tc["id"]))
-
-        second = specialist_llm.invoke(full + messages)
-        messages.append(second)
-
-    return {"messages": messages}
+    all_tools = INVENTORY_TOOLS + TRANSPORTATION_TOOLS + SUPPLIER_TOOLS
+    return {"messages": run_tool_loop(specialist_llm, full, all_tools)}
 
 # Inventory Specialist Node
 def inventory_node(state: AgentState):
@@ -247,7 +234,7 @@ def supplier_node(state: AgentState):
 # Routing function for conditional edges
 def route_to_specialist(state: AgentState):
     last_message = state["messages"][-1]
-    agent_name = last_message.content.strip().lower()
+    agent_name = message_text(last_message).strip().lower()
     if agent_name == "inventory":
         return "inventory"
     elif agent_name == "transportation":
@@ -266,7 +253,7 @@ def construct_graph():
     g.add_node("supplier", supplier_node)
     
     g.set_entry_point("supervisor")
-    g.add_conditional_edges("supervisor", route_to_specialist, {"inventory": "inventory", "transportation": "transportation", "supplier": "supplier"})
+    g.add_conditional_edges("supervisor", route_to_specialist, {"inventory": "inventory", "transportation": "transportation", "supplier": "supplier", END: END})
     
     g.add_edge("inventory", END)
     g.add_edge("transportation", END)
@@ -324,4 +311,4 @@ if __name__ == "__main__":
     convo = [HumanMessage(content="We're running critically low on SKU-12345. Current stock is 50 units but we have 200 units on backorder. What's our reorder strategy?")]
     result = graph.invoke({"operation": example, "messages": convo})
     for m in result["messages"]:
-        print(f"{m.type}: {m.content}")
+        print(f"{m.type}: {message_text(m)}")

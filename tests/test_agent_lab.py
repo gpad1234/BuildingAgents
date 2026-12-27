@@ -1,4 +1,3 @@
-import importlib.util
 import io
 import json
 import os
@@ -11,7 +10,10 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from langchain_core.messages import AIMessage
+
 from lab import server
+from src.frameworks.langchain import calculator_tool_use as calculator
 
 
 class LabApiTests(unittest.TestCase):
@@ -28,7 +30,7 @@ class LabApiTests(unittest.TestCase):
         cls.httpd.server_close()
         cls.thread.join()
 
-    def post(self, payload, origin="http://127.0.0.1:5173"):
+    def post(self, payload, origin="http://127.0.0.1:5174"):
         req = Request(
             self.base + "/api/run",
             data=json.dumps(payload).encode(),
@@ -44,10 +46,10 @@ class LabApiTests(unittest.TestCase):
     def test_validation_and_missing_key(self):
         status, _ = self.post({"prompt": "hello", "tools": []})
         self.assertEqual(status, 400)
-        with patch.dict(os.environ, {"OPENAI_API_KEY": ""}):
+        with patch.dict(os.environ, {"ANTHROPIC_API_KEY": ""}):
             status, body = self.post({"prompt": "hello", "tools": ["add"]})
         self.assertEqual(status, 503)
-        self.assertIn("OPENAI_API_KEY", body["error"])
+        self.assertIn("ANTHROPIC_API_KEY", body["error"])
         status, _ = self.post({"prompt": "hello", "tools": ["add"]}, origin="https://example.com")
         self.assertEqual(status, 403)
 
@@ -60,7 +62,7 @@ class LabApiTests(unittest.TestCase):
             return {"answer": "4", "tool_calls": [{"name": "add", "args": {"x": 2, "y": 2}, "result": "4"}]}
 
         module.run_calculator = run
-        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}), patch.dict(
+        with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test-key"}), patch.dict(
             sys.modules, {module.__name__: module}
         ):
             status, body = self.post({"prompt": "  2+2  ", "tools": ["add"], "instructions": "be brief"})
@@ -92,53 +94,31 @@ class LabApiTests(unittest.TestCase):
 
 class CalculatorTests(unittest.TestCase):
     def test_configured_tools_execute_and_trace(self):
-        class FakeTool:
-            def __init__(self, func):
-                self.name = func.__name__
-                self.func = func
-
-            def invoke(self, call):
-                return types.SimpleNamespace(content=self.func(**call["args"]))
-
-        class FakeMessage:
-            def __init__(self, content):
-                self.content = content
+        bound = []
 
         class FakeModel:
-            def __init__(self, **kwargs):
-                self.calls = 0
+            def __init__(self):
+                self.replies = [
+                    AIMessage(content="", tool_calls=[{"name": "add", "args": {"x": 2, "y": 2}, "id": "1"}]),
+                    AIMessage(content="", tool_calls=[{"name": "add", "args": {"x": 4, "y": 1}, "id": "2"}]),
+                    AIMessage(content=[{"type": "text", "text": "5"}]),
+                ]
 
             def bind_tools(self, tools):
-                self.tools = [tool.name for tool in tools]
+                bound.extend(tool.name for tool in tools)
                 return self
 
             def invoke(self, messages):
-                self.calls += 1
-                if self.calls == 1:
-                    return types.SimpleNamespace(tool_calls=[{"name": "add", "args": {"x": 2, "y": 2}}])
-                return types.SimpleNamespace(content="4")
+                return self.replies.pop(0)
 
-        modules = {
-            "langchain_core": types.ModuleType("langchain_core"),
-            "langchain_core.tools": types.ModuleType("langchain_core.tools"),
-            "langchain_core.messages": types.ModuleType("langchain_core.messages"),
-            "langchain_openai": types.ModuleType("langchain_openai"),
-        }
-        modules["langchain_core.tools"].tool = FakeTool
-        modules["langchain_core.messages"].HumanMessage = FakeMessage
-        modules["langchain_core.messages"].SystemMessage = FakeMessage
-        modules["langchain_openai"].ChatOpenAI = FakeModel
-        spec = importlib.util.spec_from_file_location(
-            "calculator_test_module", "src/frameworks/langchain/calculator_tool_use.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        with patch.dict(sys.modules, modules):
-            spec.loader.exec_module(module)
-            result = module.run_calculator("2+2", ["add"], "Be brief")
+        with patch.object(calculator, "get_llm", FakeModel):
+            result = calculator.run_calculator("2+2+1", ["add"], "Be brief")
             with self.assertRaises(ValueError):
-                module.run_calculator("2+2", [])
-        self.assertEqual(result, {"answer": "4", "tool_calls": [
-            {"name": "add", "args": {"x": 2, "y": 2}, "result": "4"}
+                calculator.run_calculator("2+2", [])
+        self.assertEqual(bound, ["add"])
+        self.assertEqual(result, {"answer": "5", "tool_calls": [
+            {"name": "add", "args": {"x": 2, "y": 2}, "result": "4.0"},
+            {"name": "add", "args": {"x": 4, "y": 1}, "result": "5.0"},
         ]})
 
 
