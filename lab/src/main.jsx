@@ -5,6 +5,7 @@ import {
   Check, ChevronRight, CircleHelp, Compass, FlaskConical, GitBranch, Layers3,
   Lightbulb, Play, Search, Settings2, Sparkles, Terminal, Wrench, X,
 } from 'lucide-react';
+import { curriculum } from '../../ui/src/data/curriculum.js';
 import './styles.css';
 
 const repo = 'https://github.com/gpad1234/BuildingAgents/blob/main/';
@@ -42,6 +43,18 @@ function SectionHeading({ eyebrow, title, description, children }) {
     <div><div className="eyebrow">{eyebrow}</div><h2>{title}</h2><p>{description}</p></div>
     {children}
   </div>;
+}
+
+function BookChapters() {
+  return <section className="book-section">
+    <div className="eyebrow">IN THE BOOK</div>
+    <h2>Read alongside<span className="accent">.</span></h2>
+    <p className="book-note">What to read in <em>Building Applications with AI Agents</em> for each part of the guide. The guide’s chapter numbers differ from the book’s, so go by the title if your edition is numbered differently.</p>
+    <div className="panel book-list">{curriculum.map(({ id, title, book }) => <div className="book-row" key={id}>
+      <strong>{title.replace(/^Chapter /, 'Guide ')}</strong>
+      <ul>{book.map(({ chapter, title: bookTitle, focus }) => <li key={chapter}><strong>Book chapter {chapter}: {bookTitle}.</strong> Focus on {focus}.</li>)}</ul>
+    </div>)}</div>
+  </section>;
 }
 
 function App() {
@@ -142,7 +155,7 @@ function App() {
           <div className="bottom-banner"><span className="banner-icon"><Sparkles size={18} /></span><div><strong>Curious about what’s next?</strong><span>Explore the latest research shaping the future of agents.</span></div><button className="text-button" onClick={() => setPage('Research')}>Explore research <ArrowRight size={15} /></button></div>
         </>}
 
-        {page === 'Learn' && <section><SectionHeading eyebrow="01 / LEARN" title="Start with the fundamentals." description="A practical path from the agent loop to building and evaluating real systems." /><div className="page-intro"><BookOpen size={22} /><div><strong>Learn by doing</strong><p>Follow the repository’s learning guide, then try the calculator agent in the builder.</p></div><a className="button button-dark" href={repo + 'guide.md'} target="_blank" rel="noreferrer">Open full guide <ArrowUpRight size={16} /></a></div><div className="lesson-list standalone">{lessons.map(({ number, title, description, tag, icon: Icon, path }) => <a className="lesson-row" href={repo + path} target="_blank" rel="noreferrer" key={number}><span className="lesson-number">{number}</span><span className={`lesson-icon lesson-icon-${number}`}><Icon size={20} /></span><span className="lesson-text"><strong>{title}</strong><small>{description}</small></span><span className="lesson-tag">{tag}</span><ArrowUpRight className="lesson-arrow" size={17} /></a>)}</div><div className="info-note">Next up: skill selection, reflection, multi-agent systems, evaluation, and observability are covered in the full guide.</div><button className="button button-dark" onClick={() => setPage('Build')}>Go to builder <ArrowRight size={16} /></button></section>}
+        {page === 'Learn' && <section><SectionHeading eyebrow="01 / LEARN" title="Start with the fundamentals." description="A practical path from the agent loop to building and evaluating real systems." /><div className="page-intro"><BookOpen size={22} /><div><strong>Learn by doing</strong><p>Follow the repository’s learning guide, then try the calculator agent in the builder.</p></div><a className="button button-dark" href={repo + 'guide.md'} target="_blank" rel="noreferrer">Open full guide <ArrowUpRight size={16} /></a></div><div className="lesson-list standalone">{lessons.map(({ number, title, description, tag, icon: Icon, path }) => <a className="lesson-row" href={repo + path} target="_blank" rel="noreferrer" key={number}><span className="lesson-number">{number}</span><span className={`lesson-icon lesson-icon-${number}`}><Icon size={20} /></span><span className="lesson-text"><strong>{title}</strong><small>{description}</small></span><span className="lesson-tag">{tag}</span><ArrowUpRight className="lesson-arrow" size={17} /></a>)}</div><div className="info-note">Next up: skill selection, reflection, multi-agent systems, evaluation, and observability are covered in the full guide.</div><BookChapters /><button className="button button-dark" onClick={() => setPage('Build')}>Go to builder <ArrowRight size={16} /></button></section>}
 
         {page === 'Build' && <section><SectionHeading eyebrow="02 / BUILD" title="Make an agent your own." description="Configure the existing LangChain calculator example. Your settings are used when you run a test." /><div className="workspace-grid"><div className="panel"><div className="panel-heading"><div className="panel-icon"><Bot size={19} /></div><div><h3>Calculator agent</h3><p>LangChain · Claude Haiku</p></div><span className="pill">EXAMPLE 01</span></div><label className="field-label" htmlFor="instructions">SYSTEM INSTRUCTIONS <span>OPTIONAL</span></label><textarea id="instructions" value={instructions} maxLength={2000} onChange={event => setInstructions(event.target.value)} rows={5} /><p className="field-hint">Guide how the agent approaches the task and communicates its answer.</p><div className="field-label tools-label">AVAILABLE TOOLS <span>{enabledTools.length} SELECTED</span></div><div className="tool-list">{toolsList.map(tool => <label className="tool-item" key={tool.name}><span className="tool-symbol"><Wrench size={16} /></span><span><strong>{tool.label}</strong><small>{tool.detail}</small></span><input type="checkbox" checked={enabledTools.includes(tool.name)} onChange={() => toggleTool(tool.name)} /></label>)}</div>{enabledTools.length === 0 && <p className="error-text">Select at least one tool before testing.</p>}<button className="button button-dark" onClick={() => setPage('Test')} disabled={!enabledTools.length}>Continue to test <ArrowRight size={16} /></button></div><div><div className="panel side-panel"><div className="eyebrow">BEHIND THE SCENES</div><h3>What are you building?</h3><p>A tool-using agent decides which calculator functions to call, executes them, then uses their results to answer.</p><div className="flow"><span>YOUR PROMPT</span><ArrowDownRight size={16} /><span>MODEL + TOOLS</span><ArrowDownRight size={16} /><span>RESPONSE</span></div><a className="text-link" href={repo + 'src/frameworks/langchain/calculator_tool_use.py'} target="_blank" rel="noreferrer">View example code <ArrowUpRight size={14} /></a></div><div className="info-note">Runs use the server’s Anthropic API key and may incur API charges. Settings are lost when you refresh the page.</div></div></div></section>}
 
