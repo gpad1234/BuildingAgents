@@ -102,4 +102,7 @@ ui/dist/
 # Local token and cost log
 usage_log.csv
 
+# Saved agent conversations
+agent_memory.db*
+
 node_modules/
